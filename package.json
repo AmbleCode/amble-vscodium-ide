@@ -1,6 +1,6 @@
 {
   "name": "@amble/vscodium-ide",
-  "version": "0.1.0-preview.1",
+  "version": "0.1.0-preview.2",
   "private": true,
   "description": "The VSCodium IDE surface for the Amble workspace.",
   "license": "MIT",
