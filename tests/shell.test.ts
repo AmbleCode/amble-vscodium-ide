@@ -3,6 +3,23 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import contribute from "../index.client";
 
+const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([a-z]+)\.(\d+))?$/;
+// Orders two versions of the form 1.2.3 or 1.2.3-preview.4; a release sorts after its previews.
+function compareVersions(a: string, b: string): number {
+  const [x, y] = [a, b].map((value) => {
+    const match = VERSION.exec(value);
+    if (!match) throw new Error(`Not a valid version: ${value}`);
+    return match;
+  });
+  for (let i = 1; i <= 3; i += 1) {
+    if (Number(x![i]) !== Number(y![i])) return Number(x![i]) - Number(y![i]);
+  }
+  if (!x![4] && !y![4]) return 0;
+  if (!x![4]) return 1;
+  if (!y![4]) return -1;
+  return x![4] === y![4] ? Number(x![5]) - Number(y![5]) : x![4] < y![4] ? -1 : 1;
+}
+
 const ID = "vscodium-ide";
 const NAME = "VSCodium";
 const LICENSE_ID = "MIT";
@@ -144,10 +161,12 @@ describe("host catalog agrees with this repository", () => {
   it("lists the add-on", () => {
     expect(entry).toBeDefined();
   });
-  it("offers the version, licence and tag this package carries", () => {
-    expect(entry!.version).toBe(pkg.version);
+  it("offers a version no newer than this package, with its licence and tag", () => {
+    // A repository releases before the host catalog adopts the new version.
+    expect(entry!.version).toMatch(VERSION);
+    expect(compareVersions(entry!.version, pkg.version)).toBeLessThanOrEqual(0);
     expect(entry!.license).toBe(pkg.license);
-    expect(entry!.releaseTag).toBe(`${ID}-v${pkg.version}`);
+    expect(entry!.releaseTag).toBe(`${ID}-v${entry!.version}`);
     expect(entry!.category).toBe(manifest.category);
     expect(entry!.name).toBe(manifest.name);
   });
