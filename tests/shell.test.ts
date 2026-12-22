@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import contribute from "../index.client";
@@ -8,9 +8,11 @@ const NAME = "VSCodium";
 const LICENSE_ID = "MIT";
 const LICENSE_HEAD = /^MIT License/;
 const root = path.resolve(import.meta.dirname, "..");
+// node_modules is a link to the host app workspace, whose parent holds packages/.
+const hostApp = path.dirname(realpathSync(path.join(root, "node_modules")));
 const read = (name: string) => readFileSync(path.join(root, name), "utf8");
 const json = (name: string) => JSON.parse(read(name));
-const manifest = json("paseo-plugin.json");
+const manifest = json("amble-plugin.json");
 const pkg = json("package.json");
 
 describe("manifest", () => {
@@ -56,7 +58,7 @@ describe("package", () => {
     expect(pkg.version).toMatch(/^\d+\.\d+\.\d+(-[a-z]+\.\d+)?$/);
   });
   it("ships the manifest, the client entry, assets and the licence, and every listed file exists", () => {
-    for (const entry of ["paseo-plugin.json", "index.client.ts", "assets", "README.md", "LICENSE"])
+    for (const entry of ["amble-plugin.json", "index.client.ts", "assets", "README.md", "LICENSE"])
       expect(pkg.files).toContain(entry);
     for (const entry of pkg.files as string[])
       expect(existsSync(path.join(root, entry)), entry).toBe(true);
@@ -70,8 +72,8 @@ describe("package", () => {
     ).toBeUndefined();
   });
   it("declares the plugin SDK as a peer, pinned to one minor series", () => {
-    expect(pkg.peerDependencies["@getpaseo/plugin"]).toMatch(/^>=\d+\.\d+\.\d+ <\d+\.\d+\.\d+$/);
-    expect(Object.keys(pkg.peerDependencies)).toEqual(["@getpaseo/plugin"]);
+    expect(pkg.peerDependencies["@amble/plugin"]).toMatch(/^>=\d+\.\d+\.\d+ <\d+\.\d+\.\d+$/);
+    expect(Object.keys(pkg.peerDependencies)).toEqual(["@amble/plugin"]);
   });
   it("declares a test script", () => {
     expect(pkg.scripts?.test).toMatch(/vitest/);
@@ -85,7 +87,7 @@ describe("package", () => {
     expect(read("assets/ICONS-LICENSE.txt")).toMatch(/licen[sc]e/i);
   });
   it("has no secrets or machine paths in tracked text files", () => {
-    const files = ["package.json", "paseo-plugin.json", "index.client.ts", "README.md"];
+    const files = ["package.json", "amble-plugin.json", "index.client.ts", "README.md"];
     for (const file of files) {
       const text = read(file);
       expect(text, file).not.toMatch(
@@ -133,8 +135,8 @@ describe("client entry", () => {
 
 describe("host catalog agrees with this repository", () => {
   const catalogFile = path.join(
-    root,
-    "node_modules/@getpaseo/server/src/features/plugin-inventory/curated-plugins/built-addons.json",
+    hostApp,
+    "packages/server/src/features/plugin-inventory/curated-plugins/built-addons.json",
   );
   const entry = (JSON.parse(readFileSync(catalogFile, "utf8")) as Record<string, any>[]).find(
     (item) => item.id === ID,
